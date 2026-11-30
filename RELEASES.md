@@ -60,6 +60,15 @@ Based on:
 
 Check for both errors with `errors.Is`.
 
+### Behaviour notes
+- SaaS clusters are recognised regardless of case, a default port or a
+  trailing dot (`https://JP.authlete.com:443` counts as jp), and so is
+  `login.authlete.com` when passed to `WithIDPURL`.
+- A server URL passed on a single call (`operations.WithServerURL`) is used
+  as given: IdP routing does not redirect or block it, but the configured
+  `WithAPIServerID` is still added.
+- go.mod now declares `go 1.26.10`.
+
 ### API changes (OpenAPI spec of 4 Nov 2026)
 - Added to `Service`: `HaipVersion`, `NotificationEndpoint`, `NonceEndpoint`,
   `CredentialRequestEncryptionJwks`,
