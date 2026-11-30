@@ -249,6 +249,21 @@ func TestMissingServiceIDWithOtherPathParameters(t *testing.T) {
 	}
 }
 
+func TestMissingServiceIDWithServerURLPathPrefix(t *testing.T) {
+	rec := &recorder{}
+	sdk := noOptionsSDK(rec, "https://dc.example/authlete")
+	_, errGet := sdk.Client.Get(ctx, operations.ClientGetAPIRequest{ClientID: "42"})
+	_, errService := sdk.Service.Get(ctx, operations.ServiceGetAPIRequest{})
+	for name, err := range map[string]error{"Client.Get": errGet, "Service.Get": errService} {
+		if !errors.Is(err, authlete.ErrServiceIDNotSet) {
+			t.Errorf("%s: err=%v, want ErrServiceIDNotSet", name, err)
+		}
+	}
+	if len(rec.reqs) != 0 {
+		t.Errorf("request was sent: %s", rec.reqs[0].url)
+	}
+}
+
 func TestErrServiceIDNotSetWorksWithErrorsIs(t *testing.T) {
 	rec := &recorder{}
 	_, err := noOptionsSDK(rec, "https://jp.authlete.com").Service.Get(ctx, operations.ServiceGetAPIRequest{})

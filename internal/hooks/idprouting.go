@@ -77,8 +77,9 @@ func (h *Hooks) IDPRouting() *IDPRouting {
 
 func (r *IDPRouting) BeforeRequest(hookCtx BeforeRequestContext, req *http.Request) (*http.Request, error) {
 	// An unset serviceId is left as the {serviceId} placeholder when it is the
-	// only path parameter, and as an empty segment when there are others.
-	if strings.Contains(req.URL.Path, "{serviceId}") || strings.HasPrefix(req.URL.Path, "/api//") {
+	// only path parameter, and as an empty segment when there are others. The
+	// server URL may add a path prefix (https://dc.example/authlete/api//...).
+	if strings.Contains(req.URL.Path, "{serviceId}") || strings.Contains(req.URL.Path, "/api//") {
 		return req, ErrServiceIDNotSet
 	}
 	takesAPIServerID, isIDP := idpOperations[hookCtx.OperationID]
