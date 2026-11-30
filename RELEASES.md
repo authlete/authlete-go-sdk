@@ -39,3 +39,22 @@ Based on:
 - [go v0.3.1] .
 ### Releases
 - [Go v0.3.1] https://github.com/authlete/authlete-go-sdk/releases/tag/v0.3.1 - .
+## v0.4.0
+### Added
+- Service create and remove (`Service.Create`, `Service.Remove`) add the
+  `apiServerId` for you on Authlete SaaS, worked out from the server URL
+  (us 76281, jp 53285, eu 63294, br 47363). Nothing to configure.
+- `authlete.WithIDPURL` and `authlete.WithAPIServerID` for DC and self-managed
+  deployments: IdP operations (service create/remove, audit) go to your own
+  IdP, with your cluster ID. The IdP URL must use https (http is allowed only
+  on localhost).
+- `authlete.ErrServiceIDNotSet`: returned before anything is sent when an
+  operation needs a service ID and none was set with `WithServiceID` or on
+  the request. Previously this sent a malformed request and the server
+  returned a 404 or 400.
+- `authlete.ErrIDPNotConfigured`: returned before anything is sent when a
+  client whose server URL is not an Authlete SaaS cluster calls an IdP
+  operation without `WithIDPURL` or `WithAPIServerID`, so that deployment's
+  token never reaches Authlete's shared IdP.
+
+Check for both errors with `errors.Is`.

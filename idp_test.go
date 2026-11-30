@@ -5,6 +5,7 @@ package authlete_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -225,5 +226,119 @@ func TestInvalidIDPURLFails(t *testing.T) {
 	}
 	if len(rec.reqs) != 0 {
 		t.Errorf("request was sent: %v", rec.reqs[0].url)
+	}
+}
+
+func noOptionsSDK(rec *recorder, serverURL string) *authlete.Authlete {
+	return authlete.New(authlete.WithSecurity("token"), authlete.WithServerURL(serverURL),
+		authlete.WithClient(rec), authlete.WithRetryConfig(retry.Config{Strategy: "none"}))
+}
+
+func TestMissingServiceIDWithOtherPathParameters(t *testing.T) {
+	rec := &recorder{}
+	sdk := noOptionsSDK(rec, "https://jp.authlete.com")
+	_, errGet := sdk.Client.Get(ctx, operations.ClientGetAPIRequest{ClientID: "42"})
+	_, errDelete := sdk.Client.Delete(ctx, operations.ClientDeleteAPIRequest{ClientID: "42"})
+	for name, err := range map[string]error{"Client.Get": errGet, "Client.Delete": errDelete} {
+		if !errors.Is(err, authlete.ErrServiceIDNotSet) {
+			t.Errorf("%s: err=%v, want ErrServiceIDNotSet", name, err)
+		}
+	}
+	if len(rec.reqs) != 0 {
+		t.Errorf("request was sent: %s", rec.reqs[0].url)
+	}
+}
+
+func TestErrServiceIDNotSetWorksWithErrorsIs(t *testing.T) {
+	rec := &recorder{}
+	_, err := noOptionsSDK(rec, "https://jp.authlete.com").Service.Get(ctx, operations.ServiceGetAPIRequest{})
+	if !errors.Is(err, authlete.ErrServiceIDNotSet) {
+		t.Errorf("err=%v, want errors.Is(err, authlete.ErrServiceIDNotSet)", err)
+	}
+}
+
+func TestHTTPIDPURLIsRejected(t *testing.T) {
+	rec := &recorder{}
+	sdk := newSDK(rec, authlete.WithIDPURL("http://idp.example.com"), authlete.WithAPIServerID(7))
+	_, err := sdk.Service.Create(ctx, components.ServiceCreateIdpRequest{OrganizationID: 1})
+	if err == nil || !strings.Contains(err.Error(), "must use https") {
+		t.Errorf("err=%v, want must use https", err)
+	}
+	if len(rec.reqs) != 0 {
+		t.Errorf("token was sent over http: %s", rec.reqs[0].url)
+	}
+}
+
+func TestHTTPIDPURLOnLoopbackIsAllowed(t *testing.T) {
+	for _, u := range []string{"http://localhost:8080", "http://127.0.0.1:8080/idp", "http://[::1]:8080"} {
+		rec := &recorder{}
+		create(newSDK(rec, authlete.WithIDPURL(u), authlete.WithAPIServerID(7)), nil)
+		if len(rec.reqs) != 1 || !strings.HasPrefix(rec.last(t).url, u) {
+			t.Errorf("%s: requests=%v", u, rec.reqs)
+		}
+	}
+}
+
+func TestDCClientWithoutIDPOptionsSendsNothingToSharedIDP(t *testing.T) {
+	rec := &recorder{}
+	sdk := noOptionsSDK(rec, "https://authlete.dc-customer.example")
+	_, errCreate := sdk.Service.Create(ctx, components.ServiceCreateIdpRequest{OrganizationID: 1})
+	_, errAudit := sdk.Audit.Get(ctx, operations.AuditEntriesGetIdpAPIRequest{})
+	for name, err := range map[string]error{"Service.Create": errCreate, "Audit.Get": errAudit} {
+		if !errors.Is(err, authlete.ErrIDPNotConfigured) {
+			t.Errorf("%s: err=%v, want ErrIDPNotConfigured", name, err)
+		}
+	}
+	if len(rec.reqs) != 0 {
+		t.Errorf("DC token was sent to %s", rec.reqs[0].url)
+	}
+}
+
+func TestDCClientWithAPIServerIDUsesAuthleteIDP(t *testing.T) {
+	// Deployments that are not a public cluster but do use Authlete's IdP
+	// (such as pre-production) set only the apiServerId.
+	rec := &recorder{}
+	sdk := newSDK(rec, authlete.WithServerURL("https://authlete.preprod.example"), authlete.WithAPIServerID(7))
+	create(sdk, nil)
+	if got := rec.last(t); got.url != "https://login.authlete.com/api/service" || got.body["apiServerId"] != float64(7) {
+		t.Errorf("got %s apiServerId=%v", got.url, got.body["apiServerId"])
+	}
+}
+
+func TestServerURLHostIsNormalized(t *testing.T) {
+	for _, u := range []string{"https://jp.authlete.com:443", "https://JP.Authlete.com", "https://jp.authlete.com."} {
+		rec := &recorder{}
+		create(noOptionsSDK(rec, u), nil)
+		if got := rec.last(t).body["apiServerId"]; got != float64(53285) {
+			t.Errorf("%s: apiServerId=%v, want 53285", u, got)
+		}
+	}
+}
+
+func TestAuthleteIDPURLWithPortOrCaseCountsAsDefault(t *testing.T) {
+	rec := &recorder{}
+	create(newSDK(rec, authlete.WithIDPURL("https://LOGIN.authlete.com:443/")), nil)
+	if got := rec.last(t); got.url != "https://login.authlete.com/api/service" || got.body["apiServerId"] != float64(53285) {
+		t.Errorf("got %s apiServerId=%v", got.url, got.body["apiServerId"])
+	}
+}
+
+func TestPerCallServerURLKeepsConfiguredAPIServerID(t *testing.T) {
+	rec := &recorder{}
+	sdk := newSDK(rec, authlete.WithAPIServerID(7))
+	_, _ = sdk.Service.Create(ctx, components.ServiceCreateIdpRequest{OrganizationID: 1},
+		operations.WithServerURL("https://idp.other.example"))
+	if got := rec.last(t); got.url != "https://idp.other.example/api/service" || got.body["apiServerId"] != float64(7) {
+		t.Errorf("got %s apiServerId=%v, want the per-call URL with 7", got.url, got.body["apiServerId"])
+	}
+}
+
+func TestPerCallServerURLIsNotRerouted(t *testing.T) {
+	rec := &recorder{}
+	sdk := newSDK(rec, authlete.WithIDPURL("https://idp.example.com"), authlete.WithAPIServerID(7))
+	_, _ = sdk.Service.Create(ctx, components.ServiceCreateIdpRequest{OrganizationID: 1},
+		operations.WithServerURL("https://idp.other.example"))
+	if got := rec.last(t).url; got != "https://idp.other.example/api/service" {
+		t.Errorf("got %s, want the per-call URL", got)
 	}
 }

@@ -8,14 +8,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 )
 
-// defaultIDPHost is where the generated SDK sends IdP operations
-// (service create/remove, audit).
+// defaultIDPHost is where the generated SDK sends IdP operations.
 const defaultIDPHost = "login.authlete.com"
+
+// idpOperations are the operations served by the Authlete IdP rather than the
+// regional API cluster. The ones that take an apiServerId are marked true.
+var idpOperations = map[string]bool{
+	"service_create_idp_api":    true,
+	"service_remove_idp_api":    true,
+	"audit_entries_get_idp_api": false,
+	"audit_types_get_idp_api":   false,
+}
 
 // saasAPIServerIDs maps each Authlete SaaS cluster to the apiServerId the IdP
 // expects when creating or removing a service on it.
@@ -30,16 +39,24 @@ var saasAPIServerIDs = map[string]int64{
 // needs a service ID and none was given on the client or the request.
 var ErrServiceIDNotSet = errors.New("authlete: serviceId is not set: pass authlete.WithServiceID(...) to New, or set ServiceID on this request")
 
+// ErrIDPNotConfigured is returned, before anything is sent, when an IdP
+// operation would go to Authlete's shared IdP from a client whose server URL is
+// not an Authlete SaaS cluster. Sending it would hand that deployment's token to
+// the shared IdP.
+var ErrIDPNotConfigured = errors.New("authlete: the server URL is not an Authlete SaaS cluster, so IdP operations need authlete.WithIDPURL(...) and authlete.WithAPIServerID(...)")
+
 // IDPRouting is a before-request hook, registered on every client, that lets
 // one client serve both the main API and the Authlete IdP:
 //
-//   - IDPURL, when set, replaces https://login.authlete.com for IdP requests
-//     (path prefixes are kept), for DC and self-managed deployments.
+//   - IDPURL, when set, replaces https://login.authlete.com for IdP operations
+//     (path prefixes are kept), for DC and self-managed deployments. It must
+//     use https, except on a loopback host.
 //   - APIServerID is added to service create/remove request bodies that do
-//     not already carry one. When it is not set and IDPURL is the default,
+//     not already carry one. When it is not set and the IdP is Authlete's own,
 //     it is derived from the SDK's SaaS server URL.
 //
-// It also stops requests whose service ID was never set.
+// It also stops requests whose service ID was never set, and IdP operations
+// from a non-SaaS client that has not configured its own IdP.
 type IDPRouting struct {
 	IDPURL      string
 	APIServerID *int64
@@ -58,27 +75,39 @@ func (h *Hooks) IDPRouting() *IDPRouting {
 }
 
 func (r *IDPRouting) BeforeRequest(hookCtx BeforeRequestContext, req *http.Request) (*http.Request, error) {
-	if strings.Contains(req.URL.Path, "{serviceId}") {
+	// An unset serviceId is left as the {serviceId} placeholder when it is the
+	// only path parameter, and as an empty segment when there are others.
+	if strings.Contains(req.URL.Path, "{serviceId}") || strings.HasPrefix(req.URL.Path, "/api//") {
 		return req, ErrServiceIDNotSet
 	}
-	if req.URL.Host != defaultIDPHost {
+	takesAPIServerID, isIDP := idpOperations[hookCtx.OperationID]
+	if !isIDP {
 		return req, nil
 	}
 
-	if id := r.apiServerID(hookCtx); id != nil && isServiceCreateOrRemove(req) {
-		if err := injectAPIServerID(req, *id); err != nil {
-			return req, err
+	// A per-call server URL sends the request somewhere the caller chose, so
+	// it is neither rerouted nor blocked.
+	toDefaultIDP := normalizedHost(req.URL) == defaultIDPHost
+	idpBase, err := r.customIDPBase()
+	if err != nil {
+		return req, err
+	}
+	if toDefaultIDP && idpBase == nil && r.APIServerID == nil && !onSaaS(hookCtx) {
+		return req, ErrIDPNotConfigured
+	}
+
+	if takesAPIServerID {
+		if id := r.apiServerID(hookCtx, toDefaultIDP && idpBase == nil); id != nil {
+			if err := injectAPIServerID(req, *id); err != nil {
+				return req, err
+			}
 		}
 	}
 
-	if r.IDPURL != "" {
-		base, err := url.Parse(strings.TrimRight(r.IDPURL, "/"))
-		if err != nil || base.Scheme == "" || base.Host == "" {
-			return req, fmt.Errorf("authlete: invalid IDP URL %q", r.IDPURL)
-		}
+	if toDefaultIDP && idpBase != nil {
 		u := *req.URL
-		u.Scheme, u.Host = base.Scheme, base.Host
-		u.Path = base.Path + req.URL.Path
+		u.Scheme, u.Host = idpBase.Scheme, idpBase.Host
+		u.Path = idpBase.Path + req.URL.Path
 		u.RawPath = ""
 		req.URL = &u
 		req.Host = ""
@@ -86,32 +115,70 @@ func (r *IDPRouting) BeforeRequest(hookCtx BeforeRequestContext, req *http.Reque
 	return req, nil
 }
 
-func (r *IDPRouting) apiServerID(hookCtx BeforeRequestContext) *int64 {
+// customIDPBase returns the parsed IDPURL, or nil when it is unset or points at
+// Authlete's own IdP.
+func (r *IDPRouting) customIDPBase() (*url.URL, error) {
+	if r.IDPURL == "" {
+		return nil, nil
+	}
+	u, err := url.Parse(strings.TrimRight(r.IDPURL, "/"))
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("authlete: invalid IDP URL %q", r.IDPURL)
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
+		return nil, fmt.Errorf("authlete: IDP URL %q must use https, so the access token is not sent unencrypted", r.IDPURL)
+	}
+	if normalizedHost(u) == defaultIDPHost {
+		return nil, nil
+	}
+	return u, nil
+}
+
+// apiServerID returns the configured apiServerId, or, when derive is true, the
+// one for the client's SaaS cluster.
+func (r *IDPRouting) apiServerID(hookCtx BeforeRequestContext, derive bool) *int64 {
 	if r.APIServerID != nil {
 		return r.APIServerID
 	}
-	// A custom IdP means a DC or self-managed deployment, where SaaS cluster
-	// IDs do not apply. Authlete's own IdP URL counts as the default.
-	if r.IDPURL != "" {
-		u, err := url.Parse(r.IDPURL)
-		if err != nil || u.Host != defaultIDPHost {
-			return nil
-		}
-	}
-	serverURL, _ := hookCtx.SDKConfiguration.GetServerDetails()
-	u, err := url.Parse(serverURL)
-	if err != nil {
+	if !derive {
 		return nil
 	}
-	if id, ok := saasAPIServerIDs[u.Host]; ok {
+	if id, ok := saasAPIServerIDs[serverHost(hookCtx)]; ok {
 		return &id
 	}
 	return nil
 }
 
-func isServiceCreateOrRemove(req *http.Request) bool {
-	return req.Method == http.MethodPost &&
-		(req.URL.Path == "/api/service" || req.URL.Path == "/api/service/remove")
+func onSaaS(hookCtx BeforeRequestContext) bool {
+	_, ok := saasAPIServerIDs[serverHost(hookCtx)]
+	return ok
+}
+
+func serverHost(hookCtx BeforeRequestContext) string {
+	serverURL, _ := hookCtx.SDKConfiguration.GetServerDetails()
+	u, err := url.Parse(serverURL)
+	if err != nil {
+		return ""
+	}
+	return normalizedHost(u)
+}
+
+// normalizedHost returns u's host in lower case, without a default port or a
+// trailing dot.
+func normalizedHost(u *url.URL) string {
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if port := u.Port(); port != "" && !(port == "443" && u.Scheme == "https") && !(port == "80" && u.Scheme == "http") {
+		return host + ":" + port
+	}
+	return host
+}
+
+func isLoopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func injectAPIServerID(req *http.Request, id int64) error {
