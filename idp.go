@@ -11,15 +11,18 @@ var ErrServiceIDNotSet = hooks.ErrServiceIDNotSet
 
 // ErrIDPNotConfigured is returned, before anything is sent, when an IdP
 // operation (service create/remove, audit) is called from a client whose
-// server URL is not an Authlete SaaS cluster and that has not set WithIDPURL
-// or WithAPIServerID. This keeps a DC or self-managed deployment's token from
-// going to Authlete's shared IdP. Check for it with errors.Is.
+// server URL is not an Authlete SaaS cluster and that has not set WithIDPURL.
+// DC and self-managed deployments must name their IdP explicitly, even when
+// it is https://login.authlete.com, so their token is never sent to
+// Authlete's shared IdP by default. Check for it with errors.Is.
 var ErrIDPNotConfigured = hooks.ErrIDPNotConfigured
 
 // WithIDPURL sends IdP operations (service create/remove, audit) to idpURL
-// instead of https://login.authlete.com. For DC and self-managed deployments;
-// combine it with WithAPIServerID. idpURL must use https, except on a loopback
-// host such as localhost; otherwise IdP operations fail before anything is sent.
+// instead of https://login.authlete.com. Required for IdP operations when the
+// server URL is not an Authlete SaaS cluster (DC and self-managed); pass
+// https://login.authlete.com if that is the IdP you use. Combine it with
+// WithAPIServerID. idpURL must use https, except on a loopback host such as
+// localhost; otherwise IdP operations fail before anything is sent.
 func WithIDPURL(idpURL string) SDKOption {
 	return func(sdk *Authlete) {
 		sdk.hooks.IDPRouting().IDPURL = idpURL

@@ -294,11 +294,28 @@ func TestDCClientWithoutIDPOptionsSendsNothingToSharedIDP(t *testing.T) {
 	}
 }
 
-func TestDCClientWithAPIServerIDUsesAuthleteIDP(t *testing.T) {
-	// Deployments that are not a public cluster but do use Authlete's IdP
-	// (such as pre-production) set only the apiServerId.
+func TestDCClientWithOnlyAPIServerIDIsBlocked(t *testing.T) {
+	// A non-SaaS client must name its IdP; a cluster ID alone is not enough.
 	rec := &recorder{}
-	sdk := newSDK(rec, authlete.WithServerURL("https://authlete.preprod.example"), authlete.WithAPIServerID(7))
+	sdk := newSDK(rec, authlete.WithServerURL("https://authlete.dc-customer.example"), authlete.WithAPIServerID(7))
+	_, err := sdk.Service.Create(ctx, components.ServiceCreateIdpRequest{OrganizationID: 1})
+	if !errors.Is(err, authlete.ErrIDPNotConfigured) {
+		t.Errorf("err=%v, want ErrIDPNotConfigured", err)
+	}
+	if len(rec.reqs) != 0 {
+		t.Errorf("DC token was sent to %s", rec.reqs[0].url)
+	}
+}
+
+func TestDCClientCanChooseAuthleteIDPExplicitly(t *testing.T) {
+	// Deployments that are not a public cluster but do use Authlete's IdP
+	// (such as pre-production) set it explicitly.
+	rec := &recorder{}
+	sdk := newSDK(rec,
+		authlete.WithServerURL("https://authlete.preprod.example"),
+		authlete.WithIDPURL("https://login.authlete.com"),
+		authlete.WithAPIServerID(7),
+	)
 	create(sdk, nil)
 	if got := rec.last(t); got.url != "https://login.authlete.com/api/service" || got.body["apiServerId"] != float64(7) {
 		t.Errorf("got %s apiServerId=%v", got.url, got.body["apiServerId"])

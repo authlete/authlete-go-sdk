@@ -47,14 +47,15 @@ Based on:
 - `authlete.WithIDPURL` and `authlete.WithAPIServerID` for DC and self-managed
   deployments: IdP operations (service create/remove, audit) go to your own
   IdP, with your cluster ID. The IdP URL must use https (http is allowed only
-  on localhost).
+  on localhost). If you use Authlete's IdP from a non-SaaS server URL, pass
+  `WithIDPURL("https://login.authlete.com")`.
 - `authlete.ErrServiceIDNotSet`: returned before anything is sent when an
   operation needs a service ID and none was set with `WithServiceID` or on
   the request. Previously this sent a malformed request and the server
   returned a 404 or 400.
 - `authlete.ErrIDPNotConfigured`: returned before anything is sent when a
   client whose server URL is not an Authlete SaaS cluster calls an IdP
-  operation without `WithIDPURL` or `WithAPIServerID`, so that deployment's
-  token never reaches Authlete's shared IdP.
+  operation without `WithIDPURL`, so that deployment's token never reaches
+  Authlete's shared IdP by default.
 
 Check for both errors with `errors.Is`.

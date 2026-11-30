@@ -40,10 +40,11 @@ var saasAPIServerIDs = map[string]int64{
 var ErrServiceIDNotSet = errors.New("authlete: serviceId is not set: pass authlete.WithServiceID(...) to New, or set ServiceID on this request")
 
 // ErrIDPNotConfigured is returned, before anything is sent, when an IdP
-// operation would go to Authlete's shared IdP from a client whose server URL is
-// not an Authlete SaaS cluster. Sending it would hand that deployment's token to
-// the shared IdP.
-var ErrIDPNotConfigured = errors.New("authlete: the server URL is not an Authlete SaaS cluster, so IdP operations need authlete.WithIDPURL(...) and authlete.WithAPIServerID(...)")
+// operation is called from a client whose server URL is not an Authlete SaaS
+// cluster and that has not set its IdP URL. Such clients must choose their IdP
+// explicitly, even when it is Authlete's own, so a DC or self-managed token is
+// never sent to the shared IdP by default.
+var ErrIDPNotConfigured = errors.New("authlete: the server URL is not an Authlete SaaS cluster, so IdP operations need authlete.WithIDPURL(...) (https://login.authlete.com if that is your IdP) and authlete.WithAPIServerID(...)")
 
 // IDPRouting is a before-request hook, registered on every client, that lets
 // one client serve both the main API and the Authlete IdP:
@@ -56,7 +57,7 @@ var ErrIDPNotConfigured = errors.New("authlete: the server URL is not an Authlet
 //     it is derived from the SDK's SaaS server URL.
 //
 // It also stops requests whose service ID was never set, and IdP operations
-// from a non-SaaS client that has not configured its own IdP.
+// from a non-SaaS client that has not set IDPURL.
 type IDPRouting struct {
 	IDPURL      string
 	APIServerID *int64
@@ -92,7 +93,7 @@ func (r *IDPRouting) BeforeRequest(hookCtx BeforeRequestContext, req *http.Reque
 	if err != nil {
 		return req, err
 	}
-	if toDefaultIDP && idpBase == nil && r.APIServerID == nil && !onSaaS(hookCtx) {
+	if toDefaultIDP && r.IDPURL == "" && !onSaaS(hookCtx) {
 		return req, ErrIDPNotConfigured
 	}
 
