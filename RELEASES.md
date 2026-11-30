@@ -59,3 +59,19 @@ Based on:
   Authlete's shared IdP by default.
 
 Check for both errors with `errors.Is`.
+
+### API changes (OpenAPI spec of 4 Nov 2026)
+- Added to `Service`: `HaipVersion`, `NotificationEndpoint`, `NonceEndpoint`,
+  `CredentialRequestEncryptionJwks`,
+  `CredentialRequestEncryptionEncValuesSupported`,
+  `CredentialRequestEncryptionZipValuesSupported`, `Display`,
+  `ReturnFullPayload`. Added to `Client`: `HaipVersion`.
+- Breaking: `components.ClientLimited` and
+  `components.ClientLimitedAuthorization` are removed. The responses that
+  used them (`AuthorizationResponse.Client`,
+  `ClientAuthorizationGetListResponse.Clients`, `TokenGetListResponse.Client`)
+  now use `components.Client`.
+- Breaking: `components.ClientClientSource` is renamed `components.ClientSource`
+  (constants `ClientSourceDynamicRegistration` and so on).
+- Client list and search responses return an error on invalid JSON instead of
+  keeping it as an unknown value.
