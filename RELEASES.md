@@ -39,7 +39,7 @@ Based on:
 - [go v0.3.1] .
 ### Releases
 - [Go v0.3.1] https://github.com/authlete/authlete-go-sdk/releases/tag/v0.3.1 - .
-## v0.4.0
+## v1.0.0
 ### Added
 - Service create and remove (`Service.Create`, `Service.Remove`) add the
   `apiServerId` for you on Authlete SaaS, worked out from the server URL
