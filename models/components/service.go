@@ -17,6 +17,13 @@ const (
 func (e SupportedSnse) ToPointer() *SupportedSnse {
 	return &e
 }
+
+// SupportedSnseValues returns every known SupportedSnse value in schema order.
+func SupportedSnseValues() []SupportedSnse {
+	return []SupportedSnse{
+		SupportedSnseFacebook,
+	}
+}
 func (e *SupportedSnse) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
@@ -39,6 +46,13 @@ const (
 
 func (e SupportedDeveloperSnse) ToPointer() *SupportedDeveloperSnse {
 	return &e
+}
+
+// SupportedDeveloperSnseValues returns every known SupportedDeveloperSnse value in schema order.
+func SupportedDeveloperSnseValues() []SupportedDeveloperSnse {
+	return []SupportedDeveloperSnse{
+		SupportedDeveloperSnseFacebook,
+	}
 }
 func (e *SupportedDeveloperSnse) UnmarshalJSON(data []byte) error {
 	var v string
@@ -64,6 +78,14 @@ const (
 
 func (e UserCodeCharset) ToPointer() *UserCodeCharset {
 	return &e
+}
+
+// UserCodeCharsetValues returns every known UserCodeCharset value in schema order.
+func UserCodeCharsetValues() []UserCodeCharset {
+	return []UserCodeCharset{
+		UserCodeCharsetBase20,
+		UserCodeCharsetNumeric,
+	}
 }
 
 // IsExact returns true if the value matches a known enum value, false otherwise.

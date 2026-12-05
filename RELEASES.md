@@ -86,3 +86,14 @@ Check for both errors with `errors.Is`.
   (constants `ClientSourceDynamicRegistration` and so on).
 - Client list and search responses return an error on invalid JSON instead of
   keeping it as an unknown value.
+
+
+## 2026-12-05 06:47:18
+### Changes
+Based on:
+- OpenAPI Doc  
+- Speakeasy CLI 1.813.4 (2.969.7) https://github.com/speakeasy-api/speakeasy
+### Generated
+- [go v1.0.1] .
+### Releases
+- [Go v1.0.1] https://github.com/authlete/authlete-go-sdk/releases/tag/v1.0.1 - .

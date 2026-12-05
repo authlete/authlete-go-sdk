@@ -2,7 +2,7 @@
 
 package authlete
 
-// Generated from OpenAPI doc version 3.0.16 and generator version 2.954.8
+// Generated from OpenAPI doc version 3.0.16 and generator version 2.969.7
 
 import (
 	"context"
@@ -235,11 +235,11 @@ func WithTimeout(timeout time.Duration) SDKOption {
 // New creates a new instance of the SDK with the provided options
 func New(opts ...SDKOption) *Authlete {
 	sdk := &Authlete{
-		SDKVersion: "1.0.0",
+		SDKVersion: "1.0.1",
 		sdkConfiguration: config.SDKConfiguration{
-			UserAgent:         "speakeasy-sdk/go 1.0.0 2.954.8 3.0.16 github.com/authlete/authlete-go-sdk",
-			SDKVersion:        "1.0.0",
-			GenVersion:        "2.954.8",
+			UserAgent:         "speakeasy-sdk/go 1.0.1 2.969.7 3.0.16 github.com/authlete/authlete-go-sdk",
+			SDKVersion:        "1.0.1",
+			GenVersion:        "2.969.7",
 			OpenAPIDocVersion: "3.0.16",
 			Globals:           globals.Globals{},
 			ServerList:        ServerList,
