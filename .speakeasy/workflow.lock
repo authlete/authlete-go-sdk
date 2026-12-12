@@ -1,9 +1,9 @@
-speakeasyVersion: 1.805.0
+speakeasyVersion: 1.814.3
 sources:
     Authlete-OAS:
         sourceNamespace: authlete-oas
-        sourceRevisionDigest: sha256:42edf29794b5dc90f35ee2740dfc0cf947dc2598fd687ab1518dac2a6d5b4325
-        sourceBlobDigest: sha256:6ce58dc1843c081308d7abc1f8f61c7f15205683c8e856078e0f0c2ce91918cb
+        sourceRevisionDigest: sha256:96683a021630d6e99c6ab1eaf89c1e51fc42fb88a067e19de03e3e3de8e1fc55
+        sourceBlobDigest: sha256:3612f9ae9c6dd56f1554540fdaa1c99cbcbc23ab5fc68402f444a977fd3def5a
         tags:
             - latest
             - 3.0.16
@@ -11,10 +11,10 @@ targets:
     authlete:
         source: Authlete-OAS
         sourceNamespace: authlete-oas
-        sourceRevisionDigest: sha256:42edf29794b5dc90f35ee2740dfc0cf947dc2598fd687ab1518dac2a6d5b4325
-        sourceBlobDigest: sha256:6ce58dc1843c081308d7abc1f8f61c7f15205683c8e856078e0f0c2ce91918cb
+        sourceRevisionDigest: sha256:96683a021630d6e99c6ab1eaf89c1e51fc42fb88a067e19de03e3e3de8e1fc55
+        sourceBlobDigest: sha256:3612f9ae9c6dd56f1554540fdaa1c99cbcbc23ab5fc68402f444a977fd3def5a
         codeSamplesNamespace: authlete-oas-go-code-samples
-        codeSamplesRevisionDigest: sha256:4aa554bb446a9d0c6e33d9dbaf6e96d21d9a77feab18ad7e62e037100abb2ce5
+        codeSamplesRevisionDigest: sha256:729f4a1875fbb71ba16dc15af431cd32d3716a89a7c827b41ba9f671fa83d81a
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: latest
