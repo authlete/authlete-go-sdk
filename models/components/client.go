@@ -22,6 +22,19 @@ func (e ResponseMode) ToPointer() *ResponseMode {
 	return &e
 }
 
+// ResponseModeValues returns every known ResponseMode value in schema order.
+func ResponseModeValues() []ResponseMode {
+	return []ResponseMode{
+		ResponseModeQuery,
+		ResponseModeFragment,
+		ResponseModeFormPost,
+		ResponseModeJwt,
+		ResponseModeQueryJwt,
+		ResponseModeFragmentJwt,
+		ResponseModeFormPostJwt,
+	}
+}
+
 // IsExact returns true if the value matches a known enum value, false otherwise.
 func (e *ResponseMode) IsExact() bool {
 	if e != nil {
@@ -46,6 +59,17 @@ const (
 
 func (e ClientSource) ToPointer() *ClientSource {
 	return &e
+}
+
+// ClientSourceValues returns every known ClientSource value in schema order.
+func ClientSourceValues() []ClientSource {
+	return []ClientSource{
+		ClientSourceDynamicRegistration,
+		ClientSourceAutomaticRegistration,
+		ClientSourceExplicitRegistration,
+		ClientSourceMetadataDocument,
+		ClientSourceStaticRegistration,
+	}
 }
 
 // IsExact returns true if the value matches a known enum value, false otherwise.

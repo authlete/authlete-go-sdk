@@ -22,6 +22,18 @@ func (e AuthorizationResponseAction) ToPointer() *AuthorizationResponseAction {
 	return &e
 }
 
+// AuthorizationResponseActionValues returns every known AuthorizationResponseAction value in schema order.
+func AuthorizationResponseActionValues() []AuthorizationResponseAction {
+	return []AuthorizationResponseAction{
+		AuthorizationResponseActionInternalServerError,
+		AuthorizationResponseActionBadRequest,
+		AuthorizationResponseActionLocation,
+		AuthorizationResponseActionForm,
+		AuthorizationResponseActionNoInteraction,
+		AuthorizationResponseActionInteraction,
+	}
+}
+
 // IsExact returns true if the value matches a known enum value, false otherwise.
 func (e *AuthorizationResponseAction) IsExact() bool {
 	if e != nil {
